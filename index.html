@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Checklist de Viaje</title>
+<meta name="description" content="Prepará tu equipaje sin olvidar nada">
+<meta name="theme-color" content="#e63946">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Viaje">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root {
+  --bg: #f0f4ff;
+  --surface: #ffffff;
+  --surface2: #f7f9ff;
+  --border: #dde3f5;
+  --accent: #4f7ef8;
+  --green: #22c77a;
+  --green-light: #e8faf2;
+  --green-border: #b2e8cf;
+  --red: #e63946;
+  --text: #1e2340;
+  --text-muted: #7a82a0;
+  --text-done: #b0b8d0;
+  --shadow-card: 0 2px 8px rgba(30,35,64,0.07);
+  --radius: 14px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding-bottom: 80px;
+  overscroll-behavior: none;
+}
+
+/* ── HEADER ── */
+header {
+  background: linear-gradient(135deg, #fff 0%, #f0f4ff 100%);
+  padding: 18px 18px 14px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  border-bottom: 2px solid var(--border);
+  box-shadow: 0 2px 20px rgba(79,126,248,0.08);
+}
+
+.header-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.header-left { display: flex; align-items: center; gap: 11px; }
+
+.suitcase-icon {
+  width: 42px; height: 42px; flex-shrink: 0;
+  filter: drop-shadow(0 2px 6px rgba(230,57,70,0.3));
+}
+
+header h1 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+header h1 .sub { display: block; font-size: 0.7rem; font-weight: 500; color: var(--text-muted); margin-top: 2px; letter-spacing: 0.02em; }
+
+.pdf-btns { display: flex; gap: 6px; flex-shrink: 0; }
+
+.pdf-btn {
+  display: flex; align-items: center; gap: 5px;
+  padding: 7px 11px; border-radius: 9px;
+  border: 1.5px solid var(--border); background: var(--surface);
+  font-size: 0.72rem; font-weight: 700; cursor: pointer;
+  transition: all 0.15s; white-space: nowrap; box-shadow: var(--shadow-card);
+}
+.pdf-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
+.pdf-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(79,126,248,0.15); }
+.pdf-btn:active { transform: scale(0.96); }
+.pdf-btn.share-btn { border-color: #c0d2fd; color: var(--accent); }
+.pdf-btn.share-btn:hover { background: #eef3ff; }
+.pdf-btn.download-btn { border-color: var(--green-border); color: var(--green); }
+.pdf-btn.download-btn:hover { background: var(--green-light); }
+
+/* Progress */
+.progress-wrap { margin-top: 12px; }
+.progress-bar-track { background: #e2e8f8; border-radius: 999px; height: 8px; overflow: hidden; }
+.progress-bar {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--green));
+  transition: width 0.5s cubic-bezier(0.4,0,0.2,1); width: 0%;
+}
+.progress-label {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: 6px; font-size: 0.76rem; color: var(--text-muted);
+}
+.progress-label strong { color: var(--accent); font-weight: 700; }
+
+/* Celebration bar */
+#celebrationBar {
+  display: none; text-align: center; padding: 10px 14px;
+  background: linear-gradient(90deg, #e8faf2, #eef3ff);
+  border-bottom: 1.5px solid var(--green-border);
+  font-size: 0.84rem; font-weight: 700; color: var(--green);
+  animation: slideDown 0.4s ease;
+}
+@keyframes slideDown { from { opacity:0; transform:translateY(-10px); } to { opacity:1; transform:none; } }
+
+/* ── CONTROLS ── */
+.controls {
+  display: flex; gap: 7px; padding: 10px 14px; flex-wrap: wrap;
+  background: var(--surface); border-bottom: 1.5px solid var(--border);
+}
+.btn {
+  padding: 7px 13px; border-radius: 9px; border: 1.5px solid var(--border);
+  background: var(--surface2); color: var(--text-muted);
+  font-size: 0.76rem; font-weight: 700; cursor: pointer; transition: all 0.15s; white-space: nowrap;
+}
+.btn:hover { background: var(--border); color: var(--text); }
+.btn.danger { border-color: #ffd0d3; color: var(--red); background: #fff5f5; }
+.btn.danger:hover { background: #ffe4e6; }
+.btn.success { border-color: var(--green-border); color: var(--green); background: var(--green-light); }
+.btn.success:hover { background: #d0f5e5; }
+
+.search-wrap { flex: 1; min-width: 150px; position: relative; }
+.search-wrap input {
+  width: 100%; padding: 7px 32px 7px 12px;
+  border-radius: 9px; border: 1.5px solid var(--border);
+  background: var(--surface2); color: var(--text);
+  font-size: 0.81rem; outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+}
+.search-wrap input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,126,248,0.12); }
+.search-wrap input::placeholder { color: var(--text-muted); }
+.search-clear {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; color: var(--text-muted); cursor: pointer;
+  font-size: 1rem; line-height: 1; display: none; padding: 2px 4px;
+}
+.search-clear.visible { display: block; }
+
+/* Filter tabs */
+.filter-tabs {
+  display: flex; gap: 6px; padding: 8px 14px; overflow-x: auto;
+  background: var(--surface); border-bottom: 1.5px solid var(--border);
+  scrollbar-width: none;
+}
+.filter-tabs::-webkit-scrollbar { display: none; }
+.tab {
+  padding: 5px 12px; border-radius: 999px; border: 1.5px solid var(--border);
+  background: var(--surface2); color: var(--text-muted);
+  font-size: 0.72rem; font-weight: 700; cursor: pointer;
+  white-space: nowrap; transition: all 0.15s; flex-shrink: 0;
+}
+.tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.tab:hover:not(.active) { background: var(--border); }
+
+/* ── MAIN ── */
+main { max-width: 680px; margin: 0 auto; padding: 16px 12px; display: flex; flex-direction: column; gap: 11px; }
+
+/* ── CATEGORY CARD ── */
+.category {
+  background: var(--surface); border-radius: var(--radius);
+  border: 1.5px solid var(--border); overflow: hidden;
+  transition: opacity 0.25s, box-shadow 0.2s; box-shadow: var(--shadow-card);
+}
+.category:hover { box-shadow: 0 4px 18px rgba(79,126,248,0.10); }
+.category.all-done { opacity: 0.7; }
+.category.hidden { display: none; }
+
+.cat-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 14px; cursor: pointer; user-select: none;
+  border-bottom: 1.5px solid var(--border); transition: background 0.15s; gap: 10px;
+}
+.cat-header:hover { background: var(--surface2); }
+
+.cat-title {
+  display: flex; align-items: center; gap: 9px;
+  font-weight: 800; font-size: 0.83rem; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--text);
+}
+.cat-icon-wrap {
+  width: 28px; height: 28px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1rem; flex-shrink: 0;
+}
+
+.cat-right { display: flex; align-items: center; gap: 8px; }
+
+.cat-badge {
+  font-size: 0.67rem; font-weight: 700; padding: 3px 9px;
+  border-radius: 999px; background: var(--surface2); border: 1.5px solid var(--border);
+  color: var(--text-muted); transition: all 0.3s; white-space: nowrap;
+}
+.cat-badge.done { background: var(--green-light); border-color: var(--green-border); color: var(--green); }
+
+.cat-chevron { color: var(--text-muted); font-size: 0.8rem; transition: transform 0.25s; flex-shrink: 0; }
+.category.collapsed .cat-chevron { transform: rotate(-90deg); }
+.category.collapsed .cat-body { display: none; }
+
+.cat-body { padding: 4px 0; }
+
+/* ── ITEMS ── */
+.item {
+  display: flex; align-items: center; gap: 11px;
+  padding: 8px 14px; cursor: pointer; transition: background 0.1s;
+  position: relative;
+}
+.item:hover { background: var(--surface2); }
+.item.item-hidden { display: none; }
+
+.item-check {
+  width: 21px; height: 21px; border-radius: 6px; border: 2px solid #c8d0e8;
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s; background: transparent;
+}
+.item:hover .item-check { border-color: var(--accent); }
+.item.checked .item-check { background: var(--green); border-color: var(--green); }
+.item.checked .item-check::after { content: '✓'; color: #fff; font-size: 0.72rem; font-weight: 900; }
+
+.item-label { font-size: 0.86rem; line-height: 1.4; color: var(--text); transition: all 0.2s; flex: 1; }
+.item.checked .item-label { color: var(--text-done); text-decoration: line-through; }
+
+/* Item note */
+.item-note-btn {
+  opacity: 0; background: none; border: none; cursor: pointer;
+  color: var(--text-muted); font-size: 0.8rem; padding: 2px 5px;
+  border-radius: 5px; transition: all 0.15s; flex-shrink: 0;
+}
+.item:hover .item-note-btn { opacity: 1; }
+.item-note-btn.has-note { opacity: 1; color: var(--accent); }
+.item-note-btn:hover { background: var(--surface2); color: var(--accent); }
+
+.item-note-text {
+  display: none; font-size: 0.75rem; color: var(--text-muted);
+  padding: 4px 14px 8px 46px; line-height: 1.4; font-style: italic;
+}
+.item-note-text.visible { display: block; }
+
+/* Add item */
+.add-item-row {
+  display: flex; gap: 6px; padding: 8px 14px 10px;
+  border-top: 1px dashed var(--border);
+}
+.add-item-input {
+  flex: 1; padding: 6px 10px; border-radius: 8px;
+  border: 1.5px solid var(--border); background: var(--surface2);
+  color: var(--text); font-size: 0.81rem; outline: none;
+  transition: border-color 0.2s;
+}
+.add-item-input:focus { border-color: var(--accent); }
+.add-item-input::placeholder { color: var(--text-muted); font-style: italic; }
+.add-item-btn {
+  padding: 6px 12px; border-radius: 8px; border: none;
+  background: var(--accent); color: #fff; font-size: 0.78rem; font-weight: 700;
+  cursor: pointer; transition: all 0.15s; white-space: nowrap;
+}
+.add-item-btn:hover { background: #3a6ae0; }
+
+/* ── EMPTY ── */
+.empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); font-size: 0.9rem; display: none; }
+.empty-state.visible { display: block; }
+
+/* ── MODAL (nota de ítem) ── */
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(30,35,64,0.35); backdrop-filter: blur(4px);
+  z-index: 300; align-items: center; justify-content: center; padding: 20px;
+}
+.modal-overlay.visible { display: flex; }
+.modal-box {
+  background: var(--surface); border-radius: 18px; padding: 24px 22px;
+  width: 100%; max-width: 380px; box-shadow: 0 20px 60px rgba(30,35,64,0.2);
+  border: 1.5px solid var(--border);
+}
+.modal-box h3 { font-size: 1rem; font-weight: 800; margin-bottom: 4px; }
+.modal-box .modal-sub { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 14px; }
+.modal-box textarea {
+  width: 100%; padding: 10px 12px; border-radius: 10px;
+  border: 1.5px solid var(--border); background: var(--surface2);
+  color: var(--text); font-size: 0.84rem; font-family: inherit;
+  resize: vertical; min-height: 80px; outline: none; transition: border-color 0.2s;
+}
+.modal-box textarea:focus { border-color: var(--accent); }
+.modal-actions { display: flex; gap: 8px; margin-top: 14px; justify-content: flex-end; }
+.modal-btn {
+  padding: 8px 18px; border-radius: 9px; border: 1.5px solid var(--border);
+  font-size: 0.8rem; font-weight: 700; cursor: pointer; transition: all 0.15s;
+}
+.modal-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.modal-btn.primary:hover { background: #3a6ae0; }
+.modal-btn.secondary { background: var(--surface2); color: var(--text-muted); }
+.modal-btn.secondary:hover { background: var(--border); }
+.modal-btn.delete-note { color: var(--red); border-color: #ffd0d3; background: #fff5f5; }
+.modal-btn.delete-note:hover { background: #ffe4e6; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; bottom: 22px; left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: var(--text); color: #fff;
+  font-weight: 700; font-size: 0.83rem; padding: 10px 22px;
+  border-radius: 999px; transition: transform 0.35s cubic-bezier(0.175,0.885,0.32,1.275);
+  z-index: 999; white-space: nowrap; pointer-events: none;
+  box-shadow: 0 6px 24px rgba(30,35,64,0.2);
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+/* ── PDF OVERLAY ── */
+.pdf-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(240,244,255,0.8); backdrop-filter: blur(4px);
+  z-index: 200; align-items: center; justify-content: center;
+}
+.pdf-overlay.visible { display: flex; }
+.pdf-overlay-box {
+  background: var(--surface); border: 1.5px solid var(--border);
+  border-radius: 18px; padding: 30px 40px; text-align: center;
+  box-shadow: 0 20px 60px rgba(79,126,248,0.15);
+}
+.spinner {
+  width: 34px; height: 34px; border: 3px solid var(--border);
+  border-top-color: var(--accent); border-radius: 50%;
+  animation: spin 0.8s linear infinite; margin: 0 auto 14px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.pdf-overlay-box p { color: var(--text-muted); font-size: 0.88rem; }
+
+@media (max-width: 480px) {
+  header { padding: 14px 12px 12px; }
+  header h1 { font-size: 1.08rem; }
+  .suitcase-icon { width: 36px; height: 36px; }
+  .pdf-btn .label { display: none; }
+  .pdf-btn { padding: 7px 9px; }
+  main { padding: 12px 8px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div class="header-left">
+      <svg class="suitcase-icon" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="28" y="8" width="24" height="12" rx="6" fill="none" stroke="#c0392b" stroke-width="5" stroke-linecap="round"/>
+        <rect x="10" y="22" width="60" height="48" rx="10" fill="#c0392b" opacity="0.18"/>
+        <rect x="8" y="20" width="60" height="48" rx="10" fill="#e63946"/>
+        <rect x="16" y="26" width="20" height="8" rx="4" fill="white" opacity="0.18"/>
+        <rect x="8" y="42" width="60" height="6" fill="#c0392b" opacity="0.45"/>
+        <rect x="34" y="38" width="12" height="10" rx="4" fill="#fff" opacity="0.9"/>
+        <rect x="38" y="41" width="4" height="4" rx="2" fill="#c0392b"/>
+        <circle cx="22" cy="72" r="5" fill="#c0392b"/>
+        <circle cx="22" cy="72" r="2.5" fill="#fff" opacity="0.5"/>
+        <circle cx="58" cy="72" r="5" fill="#c0392b"/>
+        <circle cx="58" cy="72" r="2.5" fill="#fff" opacity="0.5"/>
+      </svg>
+      <h1>Checklist de Viaje<span class="sub">Prepará tu equipaje ✈️</span></h1>
+    </div>
+    <div class="pdf-btns">
+      <button class="pdf-btn share-btn" onclick="sharePDF()" title="Compartir PDF">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+        </svg>
+        <span class="label">Compartir</span>
+      </button>
+      <button class="pdf-btn download-btn" onclick="downloadPDF()" title="Descargar PDF">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span class="label">Descargar</span>
+      </button>
+    </div>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-bar-track"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="progress-label">
+      <span id="progressText">0 de 0 ítems listos</span>
+      <strong id="progressPct">0%</strong>
+    </div>
+  </div>
+</header>
+
+<div id="celebrationBar">🎉 ¡Listo para viajar! Todo está empacado.</div>
+
+<div class="controls">
+  <div class="search-wrap">
+    <input type="text" id="searchInput" placeholder="🔍  Buscar ítem..." oninput="onSearch(this.value)">
+    <button class="search-clear" id="searchClear" onclick="clearSearch()">✕</button>
+  </div>
+  <button class="btn success" onclick="markAll(true)">✓ Todo listo</button>
+  <button class="btn danger" onclick="confirmReset()">↺ Reiniciar</button>
+</div>
+
+<div class="filter-tabs" id="filterTabs">
+  <button class="tab active" onclick="setFilter('all', this)">Todos</button>
+  <button class="tab" onclick="setFilter('pending', this)">⏳ Pendientes</button>
+  <button class="tab" onclick="setFilter('done', this)">✅ Listos</button>
+</div>
+
+<main id="main">
+  <div class="empty-state" id="emptyState">No se encontraron ítems.</div>
+</main>
+
+<!-- Modal para nota de ítem -->
+<div class="modal-overlay" id="noteModal">
+  <div class="modal-box">
+    <h3>📝 Nota</h3>
+    <div class="modal-sub" id="noteModalSub">Agregá un detalle o recordatorio</div>
+    <textarea id="noteTextarea" placeholder="Ej: comprar antes de salir, está en el cajón de arriba..."></textarea>
+    <div class="modal-actions">
+      <button class="modal-btn delete-note" id="deleteNoteBtn" onclick="deleteNote()" style="display:none">Borrar nota</button>
+      <button class="modal-btn secondary" onclick="closeNoteModal()">Cancelar</button>
+      <button class="modal-btn primary" onclick="saveNote()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal confirmación reset -->
+<div class="modal-overlay" id="resetModal">
+  <div class="modal-box">
+    <h3>↺ Reiniciar lista</h3>
+    <div class="modal-sub" style="margin-bottom:0">¿Seguro que querés desmarcar todo? Esta acción no se puede deshacer.</div>
+    <div class="modal-actions">
+      <button class="modal-btn secondary" onclick="closeResetModal()">Cancelar</button>
+      <button class="modal-btn primary" style="background:var(--red);border-color:var(--red)" onclick="doReset()">Sí, reiniciar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="pdf-overlay" id="pdfOverlay">
+  <div class="pdf-overlay-box">
+    <div class="spinner"></div>
+    <p id="pdfOverlayMsg">Generando PDF...</p>
+  </div>
+</div>
+
+<script>
+// ── DATOS ───────────────────────────────────────────────────────────────────
+const CAT_COLORS = {
+  mochila:      { bg: '#fff0f0', emoji: '🎒' },
+  cabina:       { bg: '#fff8e6', emoji: '🚗' },
+  conservadora: { bg: '#e6f7ff', emoji: '🧊' },
+  tech:         { bg: '#f0ecff', emoji: '💻' },
+  higiene:      { bg: '#e6fff5', emoji: '🧴' },
+  botiquin:     { bg: '#fff0f4', emoji: '💊' },
+  ropa:         { bg: '#fef9e6', emoji: '👕' },
+  ninas:        { bg: '#fde8ff', emoji: '🧸' },
+  accesorios:   { bg: '#e8f4ff', emoji: '🧺' },
+  alimentos:    { bg: '#fff4e6', emoji: '🍽️' },
+};
+
+// Ítems en ASCII (para búsqueda sin acentos)
+const CATEGORIES = [
+  { id: 'mochila',      title: 'Mochila',           items: ['Celulares','Cargadores','Reloj','Ferula dental','Anteojos de receta, de contacto y de sol','Mate. Snacks','Agua','Pasajes','Carne de conductor','Documentos','Partidas de nacimiento','Pasaportes','Tarjetas','Dinero','Tarjeta SUBE','Almohada de viaje','Liquido limpiador lentes de contacto','Auriculares','Computadora y cargador','Adaptadores 220V','Peine, hilo dental y cepillo','Muda de ropa extra','Llave del automovil de repuesto','Candado para maletas'] },
+  { id: 'cabina',       title: 'Cabina / Automóvil', items: ['Mate, yerba','Botellas de agua','Desayuno, snacks','Almuerzo y frutas para el viaje','Almohadas','Manta','Papel higienico','Rollo de cocina','Terere','Tablets'] },
+  { id: 'conservadora', title: 'Conservadora',       items: ['Carne','Bebidas','Sombrillas','Silletas','Mesita'] },
+  { id: 'tech',         title: 'Tech',               items: ['Cargadores tablets','Enchufe multiple','Cable USB','Powerbank','Parlante','Tabletas antimosquito y aparato','Chromecast y fuente','Cable HDMI'] },
+  { id: 'higiene',      title: 'Higiene',            items: ['Peine, gel','Desodorante corporal y pies','Champu, Crema de enjuague','Jabon','Jeringa','Cepillos, hilo inter-dental, dentifrico','Espuma de afeitar','Afeitadora manual / electrica','Repuesto','Cargador','Aceite','Pincita, tijeras, alicate'] },
+  { id: 'botiquin',     title: 'Botiquín',           items: ['Dexalergin - Inhalan','PAF (inhalador)','Pastillas','Medicamentos','Hipoglos, cremas','Suplementos','Repelente','Protector solar','Alcohol y Algodon'] },
+  { id: 'ropa',         title: 'Ropa',               items: ['Medias','Boxers','Calzoncillos largos','Pijamas','Pantalones','Sueteres','Remeras','Shorts, bermudas','Ropa, calza deportiva','Mallas','Gorra','Pareo playa','Ojotas','Zapatillas','Zapatos','Camperas','Camisas','Ambos','Cintos','Corbatas','Rodillo para pelusas','Impermeable, paraguas','Toallas','Sabanas'] },
+  { id: 'ninas',        title: 'Pequeños',           items: ['Juguetes comunes','Juguetes de playa','Juegos de mesa','Vinchas, gomitas para el cabello','Crocs'] },
+  { id: 'accesorios',   title: 'Accesorios',         items: ['Vasos termicos','Aguja e hilo','Utiles','Broches para la ropa','Jabon en polvo/liquido','Selfie stick'] },
+  { id: 'alimentos',    title: 'Alimentos',          items: ['Platos, cubiertos, vasos, servilleta','Saquitos de te y cocido','Bebida y mercaderia para destino'] },
+];
+
+// Labels con acentos para mostrar
+const LABELS = {
+  mochila:      ['Celulares','Cargadores','Reloj','Férula dental','Anteojos de receta, de contacto y de sol','Mate. Snacks','Agua','Pasajes','Carné de conductor','Documentos','Partidas de nacimiento','Pasaportes','Tarjetas','Dinero','Tarjeta SUBE','Almohada de viaje','Líquido limpiador lentes de contacto','Auriculares','Computadora y cargador','Adaptadores 220V','Peine, hilo dental y cepillo','Muda de ropa extra','Llave del automóvil de repuesto','Candado para maletas'],
+  cabina:       ['Mate, yerba','Botellas de agua','Desayuno, snacks','Almuerzo y frutas para el viaje','Almohadas','Manta','Papel higiénico','Rollo de cocina','Tereré','Tablets'],
+  conservadora: ['Carne','Bebidas','Sombrillas','Silletas','Mesita'],
+  tech:         ['Cargadores tablets','Enchufe múltiple','Cable USB','Powerbank','Parlante','Tabletas antimosquito y aparato','Chromecast y fuente','Cable HDMI'],
+  higiene:      ['Peine, gel','Desodorante corporal y pies','Champú, Crema de enjuague','Jabón','Jeringa','Cepillos, hilo inter-dental, dentífrico','Espuma de afeitar','Afeitadora manual / eléctrica','Repuesto','Cargador','Aceite','Pincita, tijeras, alicate'],
+  botiquin:     ['Dexalergín - Inhalán','PAF (inhalador)','Pastillas','Medicamentos','Hipoglos, cremas','Suplementos','Repelente','Protector solar','Alcohol y Algodón'],
+  ropa:         ['Medias','Bóxers','Calzoncillos largos','Pijamas','Pantalones','Suéteres','Remeras','Shorts, bermudas','Ropa, calza deportiva','Mallas','Gorra','Pareo playa','Ojotas','Zapatillas','Zapatos','Camperas','Camisas','Ambos','Cintos','Corbatas','Rodillo para pelusas','Impermeable, paraguas','Toallas','Sábanas'],
+  ninas:        ['Juguetes comunes','Juguetes de playa','Juegos de mesa','Vinchas, gomitas para el cabello','Crocs'],
+  accesorios:   ['Vasos térmicos','Aguja e hilo','Útiles','Broches para la ropa','Jabón en polvo/líquido','Selfie stick'],
+  alimentos:    ['Platos, cubiertos, vasos, servilleta','Saquitos de té y cocido','Bebida y mercadería para destino'],
+};
+
+// ── ESTADO ──────────────────────────────────────────────────────────────────
+let state    = {};  // { catId__idx: bool }
+let notes    = {};  // { catId__idx: string }
+let custom   = {};  // { catId: ['item1','item2'] }
+let currentFilter = 'all';
+let currentSearch = '';
+let noteEditKey = null;
+let wasComplete = false;
+
+const SK = 'checklist_viaje_v3';
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(SK);
+    const d = raw ? JSON.parse(raw) : {};
+    state  = d.state  || {};
+    notes  = d.notes  || {};
+    custom = d.custom || {};
+  } catch(e) { state={}; notes={}; custom={}; }
+}
+
+function saveState() {
+  try { localStorage.setItem(SK, JSON.stringify({ state, notes, custom })); } catch(e) {}
+}
+
+function stateKey(catId, idx) { return `${catId}__${idx}`; }
+function isChecked(catId, idx) { return !!state[stateKey(catId, idx)]; }
+
+// ── INTERACCIONES ────────────────────────────────────────────────────────────
+function toggleItem(catId, idx) {
+  const key = stateKey(catId, idx);
+  state[key] = !state[key];
+  saveState();
+  const el = document.getElementById(`item-${catId}-${idx}`);
+  if (el) el.classList.toggle('checked', state[key]);
+  refreshCategory(catId);
+  updateProgress();
+  applyFilter();
+}
+
+function refreshCategory(catId) {
+  const cat = allItems(catId);
+  const done = cat.filter((_, i) => isChecked(catId, i)).length;
+  const total = cat.length;
+  const all = done === total && total > 0;
+  const card = document.getElementById(`cat-${catId}`);
+  if (!card) return;
+  card.classList.toggle('all-done', all);
+  const badge = document.getElementById(`badge-${catId}`);
+  if (badge) { badge.classList.toggle('done', all); badge.textContent = all ? '✓ Listo' : `${done}/${total}`; }
+}
+
+function allItems(catId) {
+  const cat = CATEGORIES.find(c => c.id === catId);
+  const base = cat ? cat.items : [];
+  const extra = custom[catId] || [];
+  return [...base, ...extra];
+}
+
+function updateProgress() {
+  let total = 0, done = 0;
+  CATEGORIES.forEach(cat => allItems(cat.id).forEach((_, i) => { total++; if (isChecked(cat.id, i)) done++; }));
+  const pct = total ? Math.round(done / total * 100) : 0;
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressText').textContent = `${done} de ${total} ítems listos`;
+  document.getElementById('progressPct').textContent = pct + '%';
+
+  const bar = document.getElementById('celebrationBar');
+  const isComplete = pct === 100 && total > 0;
+  if (isComplete && !wasComplete) {
+    bar.style.display = 'block';
+    setTimeout(() => { bar.style.display = 'none'; }, 5000);
+  }
+  wasComplete = isComplete;
+}
+
+function markAll(checked) {
+  CATEGORIES.forEach(cat => allItems(cat.id).forEach((_, i) => { state[stateKey(cat.id, i)] = checked; }));
+  saveState(); renderAll();
+  showToast(checked ? '¡Todo marcado como listo! ✈️' : 'Lista reiniciada');
+}
+
+function confirmReset() { document.getElementById('resetModal').classList.add('visible'); }
+function closeResetModal() { document.getElementById('resetModal').classList.remove('visible'); }
+function doReset() { closeResetModal(); markAll(false); }
+
+// ── BÚSQUEDA Y FILTROS ───────────────────────────────────────────────────────
+function normalize(s) {
+  return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function onSearch(val) {
+  currentSearch = val;
+  document.getElementById('searchClear').classList.toggle('visible', val.length > 0);
+  applyFilter();
+}
+
+function clearSearch() {
+  document.getElementById('searchInput').value = '';
+  onSearch('');
+}
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  applyFilter();
+}
+
+function applyFilter() {
+  const q = normalize(currentSearch);
+  let anyVisible = false;
+
+  CATEGORIES.forEach(cat => {
+    const items = allItems(cat.id);
+    const labels = [...(LABELS[cat.id] || cat.items), ...(custom[cat.id] || [])];
+    let catVisible = false;
+
+    items.forEach((item, i) => {
+      const el = document.getElementById(`item-${cat.id}-${i}`);
+      if (!el) return;
+      const label = normalize(labels[i] || item);
+      const matchSearch = !q || label.includes(q);
+      const checked = isChecked(cat.id, i);
+      const matchFilter =
+        currentFilter === 'all' ||
+        (currentFilter === 'pending' && !checked) ||
+        (currentFilter === 'done' && checked);
+
+      const visible = matchSearch && matchFilter;
+      el.classList.toggle('item-hidden', !visible);
+      if (visible) { catVisible = true; anyVisible = true; }
+    });
+
+    const card = document.getElementById(`cat-${cat.id}`);
+    if (card) {
+      card.classList.toggle('hidden', !catVisible);
+      if (catVisible && q) card.classList.remove('collapsed');
+    }
+  });
+
+  document.getElementById('emptyState').classList.toggle('visible', !anyVisible);
+}
+
+function toggleCollapse(catId) {
+  document.getElementById(`cat-${catId}`).classList.toggle('collapsed');
+}
+
+// ── NOTAS ────────────────────────────────────────────────────────────────────
+function openNoteModal(catId, idx, labelText, event) {
+  event.stopPropagation();
+  noteEditKey = stateKey(catId, idx);
+  document.getElementById('noteModalSub').textContent = labelText;
+  document.getElementById('noteTextarea').value = notes[noteEditKey] || '';
+  const hasnote = !!notes[noteEditKey];
+  document.getElementById('deleteNoteBtn').style.display = hasnote ? 'block' : 'none';
+  document.getElementById('noteModal').classList.add('visible');
+  setTimeout(() => document.getElementById('noteTextarea').focus(), 100);
+}
+
+function closeNoteModal() {
+  document.getElementById('noteModal').classList.remove('visible');
+  noteEditKey = null;
+}
+
+function saveNote() {
+  if (!noteEditKey) return;
+  const val = document.getElementById('noteTextarea').value.trim();
+  if (val) notes[noteEditKey] = val; else delete notes[noteEditKey];
+  saveState();
+  // Update UI
+  const btn = document.querySelector(`[data-note-key="${noteEditKey}"]`);
+  if (btn) btn.classList.toggle('has-note', !!val);
+  const noteEl = document.getElementById(`note-${noteEditKey}`);
+  if (noteEl) { noteEl.textContent = val; noteEl.classList.toggle('visible', !!val); }
+  closeNoteModal();
+  showToast(val ? 'Nota guardada ✓' : 'Nota eliminada');
+}
+
+function deleteNote() {
+  document.getElementById('noteTextarea').value = '';
+  saveNote();
+}
+
+// ── ÍTEMS PERSONALIZADOS ─────────────────────────────────────────────────────
+function addCustomItem(catId) {
+  const input = document.getElementById(`add-input-${catId}`);
+  const val = input.value.trim();
+  if (!val) return;
+  if (!custom[catId]) custom[catId] = [];
+  custom[catId].push(val);
+  saveState();
+  input.value = '';
+  // Append item to DOM
+  const body = document.querySelector(`#cat-${catId} .cat-body`);
+  const addRow = document.getElementById(`add-row-${catId}`);
+  const allIt = allItems(catId);
+  const idx = allIt.length - 1;
+  const row = buildItemRow(catId, idx, val);
+  body.insertBefore(row, addRow);
+  refreshCategory(catId);
+  updateProgress();
+  showToast(`"${val}" agregado ✓`);
+}
+
+// ── RENDER ───────────────────────────────────────────────────────────────────
+function buildItemRow(catId, idx, label) {
+  const key = stateKey(catId, idx);
+  const checked = isChecked(catId, idx);
+  const note = notes[key] || '';
+
+  const wrap = document.createElement('div');
+  wrap.className = 'item' + (checked ? ' checked' : '');
+  wrap.id = `item-${catId}-${idx}`;
+  wrap.onclick = () => toggleItem(catId, idx);
+
+  wrap.innerHTML = `
+    <div class="item-check"></div>
+    <div class="item-label">${label}</div>
+    <button class="item-note-btn ${note ? 'has-note' : ''}"
+      data-note-key="${key}"
+      title="${note ? 'Ver/editar nota' : 'Agregar nota'}"
+      onclick="openNoteModal('${catId}',${idx},${JSON.stringify(label)},event)">📝</button>`;
+
+  // Note text below
+  const noteRow = document.createElement('div');
+  noteRow.className = 'item-note-text' + (note ? ' visible' : '');
+  noteRow.id = `note-${key}`;
+  noteRow.textContent = note;
+  wrap.appendChild(noteRow);
+
+  return wrap;
+}
+
+function renderAll() {
+  document.querySelectorAll('.category').forEach(el => el.remove());
+  const main = document.getElementById('main');
+  const empty = document.getElementById('emptyState');
+
+  CATEGORIES.forEach(cat => {
+    const baseLabels = LABELS[cat.id] || cat.items;
+    const customItems = custom[cat.id] || [];
+    const allIt = allItems(cat.id);
+    const cc = CAT_COLORS[cat.id] || { bg: '#f5f5f5', emoji: '📦' };
+
+    const card = document.createElement('div');
+    card.className = 'category';
+    card.id = `cat-${cat.id}`;
+
+    // Header
+    const header = document.createElement('div');
+    header.className = 'cat-header';
+    header.onclick = () => toggleCollapse(cat.id);
+    header.innerHTML = `
+      <div class="cat-title">
+        <div class="cat-icon-wrap" style="background:${cc.bg}">${cc.emoji}</div>
+        ${cat.title}
+      </div>
+      <div class="cat-right">
+        <span class="cat-badge" id="badge-${cat.id}">0/${allIt.length}</span>
+        <span class="cat-chevron">▾</span>
+      </div>`;
+
+    const body = document.createElement('div');
+    body.className = 'cat-body';
+
+    // Base items
+    cat.items.forEach((item, i) => {
+      body.appendChild(buildItemRow(cat.id, i, baseLabels[i] || item));
+    });
+
+    // Custom items
+    customItems.forEach((item, ci) => {
+      const idx = cat.items.length + ci;
+      body.appendChild(buildItemRow(cat.id, idx, item));
+    });
+
+    // Add item row
+    const addRow = document.createElement('div');
+    addRow.className = 'add-item-row';
+    addRow.id = `add-row-${cat.id}`;
+    addRow.innerHTML = `
+      <input class="add-item-input" id="add-input-${cat.id}"
+        placeholder="Agregar ítem..."
+        onkeydown="if(event.key==='Enter') addCustomItem('${cat.id}')">
+      <button class="add-item-btn" onclick="addCustomItem('${cat.id}')">+ Agregar</button>`;
+
+    body.appendChild(addRow);
+    card.appendChild(header);
+    card.appendChild(body);
+    main.insertBefore(card, empty);
+    refreshCategory(cat.id);
+  });
+
+  updateProgress();
+  applyFilter();
+}
+
+// ── TOAST ────────────────────────────────────────────────────────────────────
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// ── PDF ──────────────────────────────────────────────────────────────────────
+function buildPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const W = 210, H = 297, ml = 14, mr = 14;
+  const colW = (W - ml - mr - 8) / 2;
+
+  let total = 0, done = 0;
+  CATEGORIES.forEach(cat => allItems(cat.id).forEach((_, i) => { total++; if (isChecked(cat.id, i)) done++; }));
+  const pct = total ? Math.round(done / total * 100) : 0;
+  const fecha = new Date().toLocaleDateString('es-AR', { day:'2-digit', month:'long', year:'numeric' });
+
+  let page = 1;
+
+  function drawHeader() {
+    doc.setFillColor(255,255,255);
+    doc.rect(0,0,W,24,'F');
+    doc.setDrawColor(221,227,245); doc.setLineWidth(0.5);
+    doc.line(0,24,W,24);
+    doc.setFillColor(230,57,70);
+    doc.rect(0,0,5,24,'F');
+    doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(30,35,64);
+    doc.text('CHECKLIST DE VIAJE', 10, 14);
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(122,130,160);
+    doc.text(`${fecha}   |   Pág. ${page}`, W-mr, 10, {align:'right'});
+    doc.text(`${done}/${total} items (${pct}%)`, W-mr, 17, {align:'right'});
+    if (page===1) {
+      doc.setFillColor(226,232,248);
+      doc.roundedRect(ml,27,W-ml-mr,4,2,2,'F');
+      if (pct>0) { doc.setFillColor(34,199,122); doc.roundedRect(ml,27,(W-ml-mr)*pct/100,4,2,2,'F'); }
+    }
+  }
+
+  function newPage() { doc.addPage(); page++; drawHeader(); }
+
+  drawHeader();
+
+  let colLeft={x:ml,y:37}, colRight={x:ml+colW+8,y:37};
+  let cur='left';
+  function getCol() { return cur==='left'?colLeft:colRight; }
+  function switchCol() {
+    if(cur==='left') { cur='right'; } else { cur='left'; newPage(); colLeft.y=30; colRight.y=30; }
+  }
+  function needSpace(h) { if(getCol().y+h>H-16) switchCol(); }
+
+  CATEGORIES.forEach(cat => {
+    const baseLabels = LABELS[cat.id] || cat.items;
+    const customItems = custom[cat.id] || [];
+    const allLabels = [...baseLabels, ...customItems];
+    const allIt = allItems(cat.id);
+    const doneCount = allIt.filter((_,i)=>isChecked(cat.id,i)).length;
+    const allDone = doneCount===allIt.length && allIt.length>0;
+
+    needSpace(12);
+    const col=getCol(); let x=col.x, y=col.y;
+
+    if(allDone) doc.setFillColor(232,250,242); else doc.setFillColor(247,249,255);
+    doc.roundedRect(x,y,colW,8.5,2,2,'F');
+    doc.setFillColor(allDone?34:79, allDone?199:126, allDone?122:248);
+    doc.roundedRect(x,y,3,8.5,1,1,'F');
+    doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(30,35,64);
+    doc.text(cat.title, x+6, y+5.8);
+    doc.setFont('helvetica','normal'); doc.setFontSize(7);
+    doc.setTextColor(allDone?34:122, allDone?199:130, allDone?122:160);
+    doc.text(allDone?'Listo':`${doneCount}/${allIt.length}`, x+colW-2, y+5.8, {align:'right'});
+    col.y = y+10;
+
+    allIt.forEach((item,i) => {
+      needSpace(6.5);
+      const c2=getCol(); const ix=c2.x, iy=c2.y;
+      const checked=isChecked(cat.id,i);
+      const label=allLabels[i]||item;
+      const note=notes[stateKey(cat.id,i)]||'';
+
+      if(checked) {
+        doc.setFillColor(34,199,122); doc.roundedRect(ix,iy,4,4,0.8,0.8,'F');
+        doc.setFont('helvetica','bold'); doc.setFontSize(7); doc.setTextColor(255,255,255);
+        doc.text('v',ix+2,iy+3.2,{align:'center'});
+      } else {
+        doc.setDrawColor(200,208,232); doc.setLineWidth(0.4);
+        doc.roundedRect(ix,iy,4,4,0.8,0.8,'S');
+      }
+
+      doc.setFont('helvetica','normal'); doc.setFontSize(7.8);
+      doc.setTextColor(checked?176:30, checked?184:35, checked?208:64);
+      const lines=doc.splitTextToSize(label,colW-8);
+      doc.text(lines,ix+6,iy+3.2);
+      let rowH = 6.2*(lines.length>1?lines.length*0.82:1);
+
+      // Nota en PDF
+      if(note) {
+        const noteLines=doc.splitTextToSize(`↳ ${note}`, colW-10);
+        doc.setFont('helvetica','italic'); doc.setFontSize(6.5); doc.setTextColor(122,130,160);
+        doc.text(noteLines, ix+6, iy+3.2+rowH-1);
+        rowH += 4.5*(noteLines.length>1?noteLines.length*0.75:1);
+      }
+
+      c2.y += rowH;
+    });
+    getCol().y += 4;
+  });
+
+  for(let p=1;p<=page;p++) {
+    doc.setPage(p);
+    doc.setFillColor(240,244,255); doc.rect(0,H-10,W,10,'F');
+    doc.setDrawColor(221,227,245); doc.line(0,H-10,W,H-10);
+    doc.setFont('helvetica','normal'); doc.setFontSize(6.5); doc.setTextColor(122,130,160);
+    doc.text('Checklist de Viaje', ml, H-4);
+    doc.text(`Generado el ${fecha}`, W-mr, H-4, {align:'right'});
+  }
+
+  return doc;
+}
+
+async function downloadPDF() {
+  const ov=document.getElementById('pdfOverlay');
+  document.getElementById('pdfOverlayMsg').textContent='Generando PDF...';
+  ov.classList.add('visible');
+  await new Promise(r=>setTimeout(r,60));
+  try { buildPDF().save('checklist-viaje.pdf'); showToast('PDF descargado ✓'); }
+  catch(e) { showToast('Error al generar PDF'); console.error(e); }
+  finally { ov.classList.remove('visible'); }
+}
+
+async function sharePDF() {
+  const ov=document.getElementById('pdfOverlay');
+  document.getElementById('pdfOverlayMsg').textContent='Preparando para compartir...';
+  ov.classList.add('visible');
+  await new Promise(r=>setTimeout(r,60));
+  try {
+    const blob=buildPDF().output('blob');
+    ov.classList.remove('visible');
+    const file=new File([blob],'checklist-viaje.pdf',{type:'application/pdf'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})) {
+      await navigator.share({files:[file],title:'Checklist de Viaje'});
+      showToast('Compartido ✓');
+    } else {
+      const url=URL.createObjectURL(blob);
+      window.open(url,'_blank');
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+      showToast('PDF abierto en nueva pestaña');
+    }
+  } catch(e) {
+    ov.classList.remove('visible');
+    if(e.name!=='AbortError') { showToast('Error al compartir'); console.error(e); }
+  }
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+loadState();
+renderAll();
+
+// Cerrar modales con Escape
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape') { closeNoteModal(); closeResetModal(); }
+});
+
+// Cerrar modales al click fuera
+document.getElementById('noteModal').addEventListener('click', e => {
+  if(e.target===e.currentTarget) closeNoteModal();
+});
+document.getElementById('resetModal').addEventListener('click', e => {
+  if(e.target===e.currentTarget) closeResetModal();
+});
+
+// Service Worker
+if('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(r=>console.log('SW registrado:',r.scope))
+      .catch(e=>console.log('SW error:',e));
+  });
+}
+</script>
+</body>
+</html>
